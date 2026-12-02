@@ -1,0 +1,16 @@
+{
+  "name": "awesome-lilygo-t-sim7670g-s3",
+  "version": "1.0.0",
+  "description": "EspHub projects and firmware examples for LILYGO T-SIM7670G-S3",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/esphub-ai/awesome-lilygo-t-sim7670g-s3.git"
+  },
+  "scripts": {
+    "validate": "node scripts/validate.mjs",
+    "test": "node --test tests/*.test.js"
+  }
+}
