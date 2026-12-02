@@ -1,0 +1,4 @@
+dependencies:
+  espressif/esp_modem: "^2.1.0"
+  ap_to_pppos_upstream:
+    path: "${EH_PROJECT_DIR}/ap_to_pppos_upstream"

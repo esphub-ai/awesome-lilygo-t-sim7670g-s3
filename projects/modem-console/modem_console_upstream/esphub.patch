@@ -1,0 +1,74 @@
+diff --git a/components/esp_modem/examples/modem_console/main/modem_console_main.cpp b/components/esp_modem/examples/modem_console/main/modem_console_main.cpp
+index 92f1b5d..40268da 100644
+--- a/components/esp_modem/examples/modem_console/main/modem_console_main.cpp
++++ b/components/esp_modem/examples/modem_console/main/modem_console_main.cpp
+@@ -28,6 +28,7 @@
+ #endif
+ #include "esp_log.h"
+ #include "console_helper.hpp"
++#include "eh_agent.h"
+ #include "my_module_dce.hpp"
+ 
+ #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+@@ -78,11 +79,14 @@ void config_gpio(void)
+ 
+     io_conf.intr_type = GPIO_INTR_DISABLE;          //disable interrupt
+     io_conf.mode = GPIO_MODE_OUTPUT;                //set as output mode
+-    io_conf.pin_bit_mask = GPIO_OUTPUT_PIN_SEL;     //bit mask of the pins that you want to set,e.g.GPIO18/19
++    io_conf.pin_bit_mask = GPIO_OUTPUT_PIN_SEL | (1ULL << GPIO_NUM_42) | (1ULL << GPIO_NUM_7);
+     io_conf.pull_down_en = GPIO_PULLDOWN_DISABLE;   //disable pull-down mode
+     io_conf.pull_up_en = GPIO_PULLUP_DISABLE;       //disable pull-up mode
+ 
+     gpio_config(&io_conf);                          //configure GPIO with the given settings
++    gpio_set_level(GPIO_NUM_42, 1);                 // H802 TPS63020 max power mode
++    gpio_set_level(GPIO_NUM_7, 0);                  // H802 modem DTR low (awake)
++    gpio_set_level(GPIO_OUTPUT_PWRKEY, 0);
+ }
+ 
+ void wakeup_modem(void)
+@@ -124,7 +128,10 @@ extern "C" void app_main(void)
+ 
+     ESP_ERROR_CHECK(nvs_flash_init());
+     ESP_ERROR_CHECK(esp_netif_init());
+-    ESP_ERROR_CHECK(esp_event_loop_create_default());
++    esp_err_t ev_err = esp_event_loop_create_default();
++    if (ev_err != ESP_OK && ev_err != ESP_ERR_INVALID_STATE) {
++        ESP_ERROR_CHECK(ev_err);
++    }
+ 
+     // init the netif, DTE and DCE respectively
+     esp_modem_dce_config_t dce_config = ESP_MODEM_DCE_DEFAULT_CONFIG(DEFAULT_APN);
+@@ -221,10 +228,19 @@ extern "C" void app_main(void)
+         ESP_LOGI(TAG, "set_flow_control OK");
+     }
+ 
++    if (dce->sync() != command_result::OK) {
++        wakeup_modem();
++    }
++
+     // init console REPL environment
+     esp_console_repl_config_t repl_config = ESP_CONSOLE_REPL_CONFIG_DEFAULT();
++#if defined(CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG)
++    esp_console_dev_usb_serial_jtag_config_t usbjtag_config = ESP_CONSOLE_DEV_USB_SERIAL_JTAG_CONFIG_DEFAULT();
++    ESP_ERROR_CHECK(esp_console_new_repl_usb_serial_jtag(&usbjtag_config, &repl_config, &s_repl));
++#else
+     esp_console_dev_uart_config_t uart_config = ESP_CONSOLE_DEV_UART_CONFIG_DEFAULT();
+     ESP_ERROR_CHECK(esp_console_new_repl_uart(&uart_config, &repl_config, &s_repl));
++#endif
+ 
+     switch (GET_WAKEUP_CAUSE()) {
+     case ESP_SLEEP_WAKEUP_TIMER:
+@@ -432,6 +448,13 @@ extern "C" void app_main(void)
+         return 0;
+     });
+ 
++    const ConsoleCommand BootloaderCmd("bootloader", "Return to EspHub Bootloader for OTA", no_args, [&](ConsoleCommand * c) {
++        ESP_LOGI(TAG, "Rebooting into EspHub Bootloader...");
++        esp_err_t err = eh_enter_bootloader();
++        ESP_LOGE(TAG, "eh_enter_bootloader failed: %s", esp_err_to_name(err));
++        return 1;
++    });
++
+     const ConsoleCommand ExitConsole("exit", "exit the console application", no_args, [&](ConsoleCommand * c) {
+         ESP_LOGI(TAG, "Exiting...");
+         exit_signal.set(1);

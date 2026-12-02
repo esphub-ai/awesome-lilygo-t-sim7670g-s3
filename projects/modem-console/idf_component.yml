@@ -1,0 +1,4 @@
+dependencies:
+  espressif/esp_modem: "^2.1.0"
+  modem_console_upstream:
+    path: "${EH_PROJECT_DIR}/modem_console_upstream"

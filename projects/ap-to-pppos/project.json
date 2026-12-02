@@ -1,0 +1,24 @@
+{
+  "id": "0af49f10-7afd-4a57-b542-779f2697b737",
+  "name": "AP to PPPoS 4G LTE Router",
+  "description": "EspHub port of espressif/esp-protocols (commit 84c29095) for LILYGO T-SIM7670G-S3-Standard. Turns the board into a portable 4G LTE-to-Wi-Fi NAT router (SoftAP T-SIM7670G-LTE bridged to SIM7670G PPPoS with DHCP DNS forwarding and IPv4 NAPT) while running AP+STA Wi-Fi so EspHub stays reachable for remote OTA. Requires an active data SIM card.",
+  "boards": [
+    "lilygo/t-sim7670g-s3-standard"
+  ],
+  "upstream": "https://github.com/espressif/esp-protocols/tree/84c29095ad5631c21f479f928582568a6ab1a824/components/esp_modem/examples/ap_to_pppos",
+  "author_id": "espressif",
+  "tags": [
+    "example",
+    "cellular",
+    "router"
+  ],
+  "images": [
+    {
+      "file": "images/cover.png",
+      "is_cover": true
+    },
+    {
+      "file": "images/failover.png"
+    }
+  ]
+}
