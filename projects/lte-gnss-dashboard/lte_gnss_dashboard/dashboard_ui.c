@@ -118,7 +118,7 @@ const char dashboard_index_html[] =
 "  </form>"
 "</section>"
 "<div class='foot'>"
-"  <span>EspHub SDK v9.2.0 &middot; Native ESP-IDF v5.5.4</span>"
+"  <span>EspHub SDK v9.5.0 &middot; Reverse HTTP Tunnel &middot; Native ESP-IDF v5.5.4</span>"
 "  <span id='last-upd'>Updated: --</span>"
 "</div>"
 "</div>"
