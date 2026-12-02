@@ -149,7 +149,7 @@ const char dashboard_index_html[] =
 "  $('g-lat').textContent=d.gnss.fix_mode>=2?d.gnss.lat.toFixed(6)+' deg':'--';"
 "  $('g-lon').textContent=d.gnss.fix_mode>=2?d.gnss.lon.toFixed(6)+' deg':'--';"
 "  $('g-alt').textContent=d.gnss.fix_mode>=2?(d.gnss.alt_m.toFixed(1)+' m / '+d.gnss.speed_kn.toFixed(2)+' kn'):'--';"
-"  $('g-sats').textContent='GPS '+d.gnss.sats_gps+' · GLO '+d.gnss.sats_glonass+' · BDS '+d.gnss.sats_bds;"
+"  $('g-sats').textContent='GPS '+d.gnss.sats_gps+' · BDS '+d.gnss.sats_bds+' · GLO '+d.gnss.sats_glonass+' · GAL '+(d.gnss.sats_galileo||0);"
 "  $('g-utc').textContent=d.gnss.utc;"
 "  $('p-cbc').textContent=fmtV(d.power.modem_vbat_mv);"
 "  $('p-bat').textContent=fmtV(d.power.adc_bat_mv);"

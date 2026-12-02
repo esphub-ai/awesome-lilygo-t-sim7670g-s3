@@ -41,6 +41,7 @@ typedef struct {
     int gnss_sats_gps;
     int gnss_sats_glonass;
     int gnss_sats_bds;
+    int gnss_sats_galileo;
     double gnss_lat;
     double gnss_lon;
     double gnss_alt_m;
