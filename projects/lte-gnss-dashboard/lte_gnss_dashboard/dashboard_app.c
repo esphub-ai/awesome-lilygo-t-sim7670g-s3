@@ -482,7 +482,7 @@ static int cmd_modem(int argc, char **argv, eh_out_t *out)
     eh_outf(out,
             "board=%s ip=http://%s/ modem=%s (%s)\n"
             "sim=%s op=%s tech=%s csq=%d (%d dBm) cpsi=%s/%s %s\n"
-            "gnss=%s ant=%s fix=%d lat=%.6f lon=%.6f sats=%d/%d/%d\n"
+            "gnss=%s ant=%s fix=%d lat=%.6f lon=%.6f sats=%d/%d/%d/%d\n"
             "vbat_modem=%dmV vbat_adc=%dmV\n",
             snap.board_id, snap.wifi_ip,
             snap.modem_online ? snap.modem_model : "offline", snap.modem_revision,
@@ -490,7 +490,7 @@ static int cmd_modem(int argc, char **argv, eh_out_t *out)
             snap.csq_raw, snap.rssi_dbm, snap.cpsi_mode, snap.cpsi_state, snap.cpsi_band,
             snap.gnss_powered ? "on" : "off", snap.gnss_ant_power ? "on" : "off",
             snap.gnss_fix_mode, snap.gnss_lat, snap.gnss_lon,
-            snap.gnss_sats_gps, snap.gnss_sats_glonass, snap.gnss_sats_bds,
+            snap.gnss_sats_gps, snap.gnss_sats_bds, snap.gnss_sats_glonass, snap.gnss_sats_galileo,
             snap.modem_vbat_mv, snap.adc_bat_mv);
     return 0;
 }

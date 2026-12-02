@@ -356,13 +356,14 @@ void dashboard_parse_cgnssinfo(dashboard_state_t *st, const char *resp)
         st->gnss_sats_gps = 0;
         st->gnss_sats_glonass = 0;
         st->gnss_sats_bds = 0;
+        st->gnss_sats_galileo = 0;
         return;
     }
 
-    char *fields[16];
+    char *fields[20];
     int n = 0;
     char *p = line;
-    while (p && n < 16) {
+    while (p && n < 20) {
         fields[n++] = p;
         char *c = strchr(p, ',');
         if (!c) {
@@ -376,20 +377,41 @@ void dashboard_parse_cgnssinfo(dashboard_state_t *st, const char *resp)
         st->gnss_fix_mode = 0;
         return;
     }
+
+    /* Detect 4-constellation SIM7670G/SIM7672G format (N/S at [6], E/W at [8])
+     * vs 3-constellation SIM7600 format (N/S at [5], E/W at [7]). */
+    bool is_4const = (n >= 13) &&
+                     (fields[6][0] == 'N' || fields[6][0] == 'S') &&
+                     (fields[8][0] == 'E' || fields[8][0] == 'W');
+
     st->gnss_fix_mode = atoi(fields[0]);
-    st->gnss_sats_gps = atoi(fields[1]);
-    st->gnss_sats_glonass = atoi(fields[2]);
-    st->gnss_sats_bds = atoi(fields[3]);
-    if (st->gnss_fix_mode >= 2 && fields[4][0] != '\0' && fields[6][0] != '\0') {
-        st->gnss_lat = nmea_to_decimal(fields[4], fields[5][0]);
-        st->gnss_lon = nmea_to_decimal(fields[6], fields[7][0]);
-        if (strlen(fields[8]) == 6 && strlen(fields[9]) >= 6) {
+    int idx_lat;
+    if (is_4const) {
+        st->gnss_sats_gps = atoi(fields[1]);
+        st->gnss_sats_bds = atoi(fields[2]);
+        st->gnss_sats_glonass = atoi(fields[3]);
+        st->gnss_sats_galileo = atoi(fields[4]);
+        idx_lat = 5;
+    } else {
+        st->gnss_sats_gps = atoi(fields[1]);
+        st->gnss_sats_glonass = atoi(fields[2]);
+        st->gnss_sats_bds = atoi(fields[3]);
+        st->gnss_sats_galileo = 0;
+        idx_lat = 4;
+    }
+
+    if (st->gnss_fix_mode >= 2 && n > idx_lat + 7 &&
+        fields[idx_lat][0] != '\0' && fields[idx_lat + 2][0] != '\0') {
+        st->gnss_lat = nmea_to_decimal(fields[idx_lat], fields[idx_lat + 1][0]);
+        st->gnss_lon = nmea_to_decimal(fields[idx_lat + 2], fields[idx_lat + 3][0]);
+        const char *d = fields[idx_lat + 4];
+        const char *u = fields[idx_lat + 5];
+        if (strlen(d) == 6 && strlen(u) >= 6) {
             snprintf(st->gnss_utc, sizeof(st->gnss_utc), "20%.2s-%.2s-%.2s %.2s:%.2s:%.2sZ",
-                     fields[8] + 4, fields[8] + 2, fields[8],
-                     fields[9], fields[9] + 2, fields[9] + 4);
+                     d + 4, d + 2, d, u, u + 2, u + 4);
         }
-        st->gnss_alt_m = strtod(fields[10], NULL);
-        st->gnss_speed_kn = strtod(fields[11], NULL);
+        st->gnss_alt_m = strtod(fields[idx_lat + 6], NULL);
+        st->gnss_speed_kn = strtod(fields[idx_lat + 7], NULL);
     }
 }
 
@@ -425,7 +447,7 @@ size_t dashboard_build_status_json(const dashboard_state_t *st, char *buf, size_
         "\"csq\":%d,\"rssi_dbm\":%d,\"signal_pct\":%d,"
         "\"cpsi_mode\":\"%s\",\"cpsi_state\":\"%s\",\"cpsi_band\":\"%s\",\"rsrp_dbm\":%d,\"rsrq_db\":%d},"
         "\"gnss\":{\"powered\":%s,\"ant_power\":%s,\"fix_mode\":%d,"
-        "\"sats_gps\":%d,\"sats_glonass\":%d,\"sats_bds\":%d,"
+        "\"sats_gps\":%d,\"sats_glonass\":%d,\"sats_bds\":%d,\"sats_galileo\":%d,"
         "\"lat\":%.6f,\"lon\":%.6f,\"alt_m\":%.1f,\"speed_kn\":%.2f,\"utc\":\"%s\"},"
         "\"power\":{\"modem_vbat_mv\":%d,\"adc_bat_mv\":%d,\"adc_solar_mv\":%d}"
         "}",
@@ -438,7 +460,7 @@ size_t dashboard_build_status_json(const dashboard_state_t *st, char *buf, size_
         st->csq_raw, st->rssi_dbm, st->signal_pct,
         e_cmode, e_cstate, e_cband, st->rsrp_dbm, st->rsrq_db,
         st->gnss_powered ? "true" : "false", st->gnss_ant_power ? "true" : "false",
-        st->gnss_fix_mode, st->gnss_sats_gps, st->gnss_sats_glonass, st->gnss_sats_bds,
+        st->gnss_fix_mode, st->gnss_sats_gps, st->gnss_sats_glonass, st->gnss_sats_bds, st->gnss_sats_galileo,
         st->gnss_lat, st->gnss_lon, st->gnss_alt_m, st->gnss_speed_kn, e_utc,
         st->modem_vbat_mv, st->adc_bat_mv, st->adc_solar_mv);
     if (written < 0) {
