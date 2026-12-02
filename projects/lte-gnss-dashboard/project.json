@@ -1,0 +1,26 @@
+{
+  "id": "8d748ac6-bfb9-4a02-baba-a2e2bb69664f",
+  "name": "T-SIM7670G-S3 LTE & GNSS Dashboard",
+  "description": "Native ESP-IDF LTE and GNSS telemetry web dashboard for LILYGO T-SIM7670G-S3-Standard. Serves a local HTTP status dashboard and interactive AT console over Wi-Fi while connected to EspHub, displaying SIM/operator/CSQ/CPSI cellular metrics, one-click active GPS antenna power (modem GPIO1) and GNSS fix coordinates, modem AT+CBC and ADC battery voltage, EspHub remote commands (modem, at, gnss), and in-app Return to Bootloader.",
+  "boards": [
+    "lilygo/t-sim7670g-s3-standard"
+  ],
+  "tags": [
+    "example",
+    "cellular",
+    "gnss",
+    "dashboard"
+  ],
+  "images": [
+    {
+      "file": "images/cover.png",
+      "is_cover": true
+    },
+    {
+      "file": "images/at-console.png"
+    },
+    {
+      "file": "images/no-sim.png"
+    }
+  ]
+}

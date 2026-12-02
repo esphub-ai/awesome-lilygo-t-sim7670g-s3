@@ -1,0 +1,3 @@
+dependencies:
+  lte_gnss_dashboard:
+    path: "${EH_PROJECT_DIR}/lte_gnss_dashboard"

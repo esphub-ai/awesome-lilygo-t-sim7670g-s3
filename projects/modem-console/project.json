@@ -1,0 +1,24 @@
+{
+  "id": "e27262f1-7307-465f-a228-808220030c6e",
+  "name": "ESP-Modem Console",
+  "description": "EspHub port of espressif/esp-protocols (commit 84c29095) for LILYGO T-SIM7670G-S3-Standard. Interactive USB-Serial/JTAG console for the SIM7670G LTE Cat-1 modem (UART1 TX4/RX5, PWRKEY46, TPS63020 PSM42) supporting AT commands, APN setup, PPPoS data mode, ping, HTTP GET, and in-app return to EspHub Bootloader. Requires an active SIM card for cellular data.",
+  "boards": [
+    "lilygo/t-sim7670g-s3-standard"
+  ],
+  "upstream": "https://github.com/espressif/esp-protocols/tree/84c29095ad5631c21f479f928582568a6ab1a824/components/esp_modem/examples/modem_console",
+  "author_id": "espressif",
+  "tags": [
+    "example",
+    "cellular",
+    "console"
+  ],
+  "images": [
+    {
+      "file": "images/cover.png",
+      "is_cover": true
+    },
+    {
+      "file": "images/ppp-session.png"
+    }
+  ]
+}

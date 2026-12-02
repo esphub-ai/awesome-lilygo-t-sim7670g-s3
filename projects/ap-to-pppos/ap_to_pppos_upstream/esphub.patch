@@ -1,0 +1,190 @@
+diff --git a/components/esp_modem/examples/ap_to_pppos/main/ap_to_pppos.c b/components/esp_modem/examples/ap_to_pppos/main/ap_to_pppos.c
+index d8ba315..095bcf8 100644
+--- a/components/esp_modem/examples/ap_to_pppos/main/ap_to_pppos.c
++++ b/components/esp_modem/examples/ap_to_pppos/main/ap_to_pppos.c
+@@ -7,6 +7,7 @@
+ /*
+  *  softAP to PPPoS Example
+ */
++#include <stdio.h>
+ #include <string.h>
+ #include "esp_system.h"
+ #include "esp_wifi.h"
+@@ -19,6 +20,7 @@
+ #include "freertos/FreeRTOS.h"
+ #include "freertos/event_groups.h"
+ #include "network_dce.h"
++#include "eh_agent.h"
+ #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 0, 0)
+ #include "esp_mac.h"
+ #include "dhcpserver/dhcpserver.h"
+@@ -74,8 +76,12 @@ static esp_err_t set_dhcps_dns(esp_netif_t *netif, uint32_t addr)
+     dns.ip.u_addr.ip4.addr = addr;
+     dns.ip.type = IPADDR_TYPE_V4;
+     dhcps_offer_t dhcps_dns_value = OFFER_DNS;
++    esp_err_t stop_err = esp_netif_dhcps_stop(netif);
+     ESP_ERROR_CHECK(esp_netif_dhcps_option(netif, ESP_NETIF_OP_SET, ESP_NETIF_DOMAIN_NAME_SERVER, &dhcps_dns_value, sizeof(dhcps_dns_value)));
+     ESP_ERROR_CHECK(esp_netif_set_dns_info(netif, ESP_NETIF_DNS_MAIN, &dns));
++    if (stop_err == ESP_OK) {
++        ESP_ERROR_CHECK(esp_netif_dhcps_start(netif));
++    }
+     return ESP_OK;
+ }
+ 
+@@ -90,6 +96,8 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
+         wifi_event_ap_stadisconnected_t *event = (wifi_event_ap_stadisconnected_t *) event_data;
+         ESP_LOGI(TAG, "station "MACSTR" leave, AID=%d",
+                  MAC2STR(event->mac), event->aid);
++    } else if (event_id == WIFI_EVENT_STA_START || event_id == WIFI_EVENT_STA_DISCONNECTED) {
++        esp_wifi_connect();
+     }
+ }
+ 
+@@ -119,9 +127,27 @@ void wifi_init_softap(void)
+         wifi_config.ap.authmode = WIFI_AUTH_OPEN;
+     }
+ 
+-    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP));
+-    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &wifi_config));
++    eh_wifi_config_t saved_nets[EH_WIFI_MAX];
++    int n_saved = eh_wifi_list(saved_nets, EH_WIFI_MAX);
++    if (n_saved > 0) {
++        wifi_config_t sta_cfg = {0};
++        size_t slen = strlen(saved_nets[0].ssid);
++        if (slen > sizeof(sta_cfg.sta.ssid)) slen = sizeof(sta_cfg.sta.ssid);
++        memcpy(sta_cfg.sta.ssid, saved_nets[0].ssid, slen);
++        size_t plen = strlen(saved_nets[0].password);
++        if (plen > sizeof(sta_cfg.sta.password)) plen = sizeof(sta_cfg.sta.password);
++        memcpy(sta_cfg.sta.password, saved_nets[0].password, plen);
++        memset(saved_nets, 0, sizeof(saved_nets));
++        ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_APSTA));
++        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta_cfg));
++        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &wifi_config));
++    } else {
++        memset(saved_nets, 0, sizeof(saved_nets));
++        ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP));
++        ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &wifi_config));
++    }
+     ESP_ERROR_CHECK(esp_wifi_start());
++    eh_wifi_apply_tx_power();
+ 
+     ESP_LOGI(TAG, "wifi_init_softap finished. SSID:%s password:%s channel:%d",
+              EXAMPLE_ESP_WIFI_SSID, EXAMPLE_ESP_WIFI_PASS, EXAMPLE_ESP_WIFI_CHANNEL);
+@@ -161,19 +187,24 @@ void start_network(void)
+ 
+ void app_main(void)
+ {
+-    // Initialize NVS
+-    esp_err_t ret = nvs_flash_init();
+-    if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+-        ESP_ERROR_CHECK(nvs_flash_erase());
+-        ret = nvs_flash_init();
+-    }
+-    ESP_ERROR_CHECK(ret);
++    // Initialize NVS without erasing EspHub credentials
++    ESP_ERROR_CHECK(nvs_flash_init());
+ 
+-    // Initialize esp_netif and default event loop
++    // Initialize esp_netif and default event loop (tolerant if already started by eh_agent_start)
+     ESP_ERROR_CHECK(esp_netif_init());
+-    ESP_ERROR_CHECK(esp_event_loop_create_default());
++    esp_err_t ev_err = esp_event_loop_create_default();
++    if (ev_err != ESP_OK && ev_err != ESP_ERR_INVALID_STATE) {
++        ESP_ERROR_CHECK(ev_err);
++    }
+     event_group = xEventGroupCreate();
+ 
++    // Bring up AP+STA first so EspHub stays reachable over Wi-Fi STA for remote OTA
++    esp_netif_t *sta_netif = esp_netif_create_default_wifi_sta();
++    assert(sta_netif);
++    esp_netif_t *ap_netif = esp_netif_create_default_wifi_ap();
++    assert(ap_netif);
++    wifi_init_softap();
++
+     // Initialize lwip network interface in PPP mode
+     esp_netif_config_t ppp_netif_config = ESP_NETIF_DEFAULT_PPP();
+     esp_netif_t *ppp_netif = esp_netif_new(&ppp_netif_config);
+@@ -186,14 +217,10 @@ void app_main(void)
+     // Start the PPP network and wait for connection
+     start_network();
+ 
+-    // Initialize the AP and setup the NAT
+-    esp_netif_t *ap_netif = esp_netif_create_default_wifi_ap();
+-    assert(ap_netif);
++    // Forward PPP DNS to SoftAP DHCP clients and enable NAPT
+     esp_netif_dns_info_t dns;
+     ESP_ERROR_CHECK(esp_netif_get_dns_info(ppp_netif, ESP_NETIF_DNS_MAIN, &dns));
+     set_dhcps_dns(ap_netif, dns.ip.u_addr.ip4.addr);
+-
+-    wifi_init_softap();
+     ip_napt_enable(_g_esp_netif_soft_ap_ip.ip.addr, 1);
+ 
+     // Provide a recovery if disconnection of some kind registered
+diff --git a/components/esp_modem/examples/ap_to_pppos/main/network_dce.c b/components/esp_modem/examples/ap_to_pppos/main/network_dce.c
+index 8ba8f31..5863600 100644
+--- a/components/esp_modem/examples/ap_to_pppos/main/network_dce.c
++++ b/components/esp_modem/examples/ap_to_pppos/main/network_dce.c
+@@ -10,7 +10,37 @@
+ 
+ #include <string.h>
+ #include "esp_netif.h"
++#include "driver/gpio.h"
++#include "esp_log.h"
+ #include "esp_modem_api.h"
++#include "freertos/FreeRTOS.h"
++#include "freertos/task.h"
++
++static void h802_modem_hw_init(void)
++{
++    gpio_config_t io_conf = {
++        .pin_bit_mask = (1ULL << GPIO_NUM_42) | (1ULL << GPIO_NUM_7) | (1ULL << GPIO_NUM_46),
++        .mode = GPIO_MODE_OUTPUT,
++        .pull_up_en = GPIO_PULLUP_DISABLE,
++        .pull_down_en = GPIO_PULLDOWN_DISABLE,
++        .intr_type = GPIO_INTR_DISABLE,
++    };
++    gpio_config(&io_conf);
++    gpio_set_level(GPIO_NUM_42, 1); /* TPS63020 max power mode */
++    gpio_set_level(GPIO_NUM_7, 0);  /* DTR low = awake */
++    gpio_set_level(GPIO_NUM_46, 0);
++}
++
++static void h802_modem_pwrkey_pulse(void)
++{
++    ESP_LOGI("network_dce", "Pulsing H802 PWRKEY (GPIO 46) to wake SIM7670G...");
++    gpio_set_level(GPIO_NUM_46, 0);
++    vTaskDelay(pdMS_TO_TICKS(100));
++    gpio_set_level(GPIO_NUM_46, 1);
++    vTaskDelay(pdMS_TO_TICKS(1000));
++    gpio_set_level(GPIO_NUM_46, 0);
++    vTaskDelay(pdMS_TO_TICKS(3000));
++}
+ 
+ 
+ static esp_modem_dce_t *dce = NULL;
+@@ -18,13 +48,23 @@ static esp_modem_dce_t *dce = NULL;
+ 
+ esp_err_t modem_init_network(esp_netif_t *netif)
+ {
+-    // setup the DCE
++    h802_modem_hw_init();
++
++    // setup the DCE for LILYGO T-SIM7670G-S3-Standard (TX=4, RX=5, no flow control)
+     esp_modem_dte_config_t dte_config = ESP_MODEM_DTE_DEFAULT_CONFIG();
++    dte_config.uart_config.tx_io_num = 4;
++    dte_config.uart_config.rx_io_num = 5;
++    dte_config.uart_config.rts_io_num = -1;
++    dte_config.uart_config.cts_io_num = -1;
++    dte_config.uart_config.flow_control = ESP_MODEM_FLOW_CONTROL_NONE;
+     esp_modem_dce_config_t dce_config = ESP_MODEM_DCE_DEFAULT_CONFIG(CONFIG_EXAMPLE_MODEM_PPP_APN);
+-    dce = esp_modem_new(&dte_config, &dce_config, netif);
++    dce = esp_modem_new_dev(ESP_MODEM_DCE_SIM7600, &dte_config, &dce_config, netif);
+     if (!dce) {
+         return ESP_FAIL;
+     }
++    if (esp_modem_sync(dce) != ESP_OK) {
++        h802_modem_pwrkey_pulse();
++    }
+ 
+ #ifdef CONFIG_EXAMPLE_NEED_SIM_PIN
+     // configure the PIN
