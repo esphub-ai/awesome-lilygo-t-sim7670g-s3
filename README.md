@@ -2,6 +2,14 @@
 
 EspHub projects and firmware examples for LILYGO T-SIM7670G-S3.
 
+## On EspHub
+
+[EspHub](https://esphub.ai) gives coding agents such as Claude Code, Codex, and Cursor MCP tools to build, wirelessly OTA-flash, roll back, and remotely access ESP32 boards. The projects in this repository are published to the EspHub catalog and can be installed over the air.
+
+- **Board pages:** [LILYGO T-SIM7670G-S3-Standard](https://esphub.ai/boards/lilygo/t-sim7670g-s3-standard)
+- **Project pages:** [T-SIM7670G-S3 LTE & GNSS Dashboard](https://esphub.ai/projects/t-sim7670g-s3-lte-gnss-dashboard) · [ESP-Modem Console](https://esphub.ai/projects/esp-modem-console) · [AP to PPPoS 4G LTE Router](https://esphub.ai/projects/ap-to-pppos-4g-lte-router)
+- **Browse:** [All LILYGO boards](https://esphub.ai/boards/lilygo) · [All ESP32 boards](https://esphub.ai/boards) · [All projects](https://esphub.ai/projects)
+
 ## Supported Boards
 
 | Board ID | Model | SoC | Flash | PSRAM |
